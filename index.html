@@ -43,19 +43,23 @@ body {
 .preview-shell {
   min-width:0;
   display:grid;
-  grid-template-rows:70px minmax(0,1fr) 52px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) 52px;
 }
 .preview-top {
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:14px;
+  flex-wrap:wrap;
+  min-height:70px;
   padding:10px 14px 10px 18px;
   border-bottom:1px solid var(--line);
   background:#fff;
 }
 .meta {
   min-width:0;
+  flex:1 1 240px;
 }
 .badge {
   display:inline-block;
@@ -86,6 +90,9 @@ body {
   text-overflow:ellipsis;
 }
 .tools {
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  margin-left:auto;
   display:flex;
   gap:8px;
   flex:0 0 auto;
@@ -160,6 +167,7 @@ body {
 .tip {
   font-size:11px;
   color:var(--muted);
+  min-width:0;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
@@ -272,6 +280,37 @@ body {
   .preview-shell { height:72vh; }
   .rail { height:60vh; }
 }
+
+.tool.vote { background:#0b66e5; color:#fff; border-color:#0b66e5; }
+.tool.vote:hover { background:#0a58c7; }
+.tool.vote.pulse { animation:votepulse .35s ease; }
+.tool:disabled { opacity:.4; cursor:default; }
+@keyframes votepulse { 0%{transform:scale(1)} 40%{transform:scale(1.12)} 100%{transform:scale(1)} }
+.votepill {
+  display:inline-block;
+  margin:0 0 4px 8px;
+  padding:4px 10px;
+  border-radius:999px;
+  background:#fff7e6;
+  color:#8a5a00;
+  border:1px solid #f3dfb4;
+  font-size:10px;
+  font-weight:900;
+  letter-spacing:.04em;
+  vertical-align:top;
+}
+.votepill.lead { background:#e9f8ee; color:#12683a; border-color:#bfe6cd; }
+.vtext .vc {
+  margin-top:5px;
+  font-size:11px;
+  font-weight:800;
+  color:#8a5a00;
+}
+.vtext .vc.lead { color:#12683a; }
+.rail-tools { display:flex; align-items:center; justify-content:space-between; margin-top:8px; font-size:11px; color:var(--muted); }
+.linkbtn { border:0; background:none; color:#b42318; font-size:11px; font-weight:800; cursor:pointer; padding:2px 0; }
+.linkbtn:hover { text-decoration:underline; }
+@media (max-width:1250px) { .tool { padding:8px 9px; font-size:11.5px; } }
 </style>
 </head>
 <body>
@@ -279,11 +318,13 @@ body {
   <section class="preview-shell" id="previewShell">
     <header class="preview-top">
       <div class="meta">
-        <div class="badge">100% COTTON PIQUÉ POLO</div>
+        <div class="badge">100% COTTON PIQUÉ POLO</div><span class="votepill" id="votePill"></span>
         <h2 id="name">VM Classic</h2>
         <p id="desc">100% cotton piqué · black base · blue + lime trim · subtle lower sweep</p>
       </div>
       <div class="tools">
+        <button class="tool vote" id="voteBtn" title="Vote for this style">👍 Vote</button>
+        <button class="tool" id="undoBtn" title="Remove one of your votes for this style">↶</button>
         <button class="tool" id="dlBtn" title="Save the current view in original quality">⬇ Half (PNG)</button>
         <button class="tool active" id="halfBtn">Half</button>
         <button class="tool" id="fullBtn">Full</button>
@@ -296,7 +337,7 @@ body {
     </div>
 
     <footer class="preview-bottom">
-      <div class="tip">All styles are cotton piqué polos. Hover over the photo to zoom. Half view shows head to pelvis; Full view shows the whole photo. Use the download button to save the current view.</div>
+      <div class="tip">All styles are cotton piqué polos. Hover over the photo to zoom. Half view shows head to pelvis; Full view shows the whole photo.</div>
       <div class="nav">
         <button id="prevBtn">←</button>
         <button id="nextBtn">→</button>
@@ -307,7 +348,8 @@ body {
   <aside class="rail">
     <div class="rail-head">
       <h1>Real Polo Variations</h1>
-      <p>Page stays fixed. Only this right-side panel scrolls.</p>
+      <p>Pick your favourite and press <b>Vote</b>. Votes are saved in this browser only.</p>
+      <div class="rail-tools"><span id="voteTotal"></span><button class="linkbtn" id="resetVotes">Reset all votes</button></div>
     </div>
     <div class="variant-scroll" id="variantScroll">
       
@@ -440,6 +482,7 @@ function show(index) {
     cards.forEach((c, i) => c.classList.toggle('active', i === current));
     cards[current].scrollIntoView({block:'nearest', behavior:'smooth'});
     applyViewMode();
+    renderVotes();
     img.style.opacity = '1';
   }, 80);
 }
@@ -497,6 +540,56 @@ stage.addEventListener('mousemove', (e) => {
   lens.classList.add('show');
 });
 stage.addEventListener('mouseleave', () => lens.classList.remove('show'));
+
+// ---------- Voting (saved in this browser only, via localStorage) ----------
+const VOTE_KEY = 'vm-polo-votes-v1';
+const voteBtn = document.getElementById('voteBtn');
+const undoBtn = document.getElementById('undoBtn');
+const votePill = document.getElementById('votePill');
+const voteTotal = document.getElementById('voteTotal');
+let votes = {};
+function loadVotes() {
+  try { votes = JSON.parse(localStorage.getItem(VOTE_KEY) || '{}') || {}; } catch (e) { votes = {}; }
+}
+function saveVotes() {
+  try { localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); } catch (e) { /* storage blocked: votes last for this visit only */ }
+}
+const votesFor = (i) => votes[items[i].name] || 0;
+const plural = (n) => n + (n === 1 ? ' vote' : ' votes');
+
+function renderVotes() {
+  const counts = items.map((_, i) => votesFor(i));
+  const max = Math.max(0, ...counts);
+  const total = counts.reduce((a, b) => a + b, 0);
+  cards.forEach((card, i) => {
+    let vc = card.querySelector('.vc');
+    if (!vc) { vc = document.createElement('div'); vc.className = 'vc'; card.querySelector('.vtext').appendChild(vc); }
+    const lead = counts[i] > 0 && counts[i] === max;
+    vc.textContent = '👍 ' + plural(counts[i]) + (lead ? ' · ★ Leading' : '');
+    vc.classList.toggle('lead', lead);
+  });
+  const n = counts[current];
+  const leadNow = n > 0 && n === max;
+  votePill.textContent = '👍 ' + (n ? plural(n) : 'No votes yet') + (leadNow ? ' · ★ Leading' : '');
+  votePill.classList.toggle('lead', leadNow);
+  undoBtn.disabled = n === 0;
+  voteTotal.textContent = total ? plural(total) + ' in total' : 'No votes yet';
+}
+voteBtn.onclick = () => {
+  const name = items[current].name;
+  votes[name] = (votes[name] || 0) + 1;
+  saveVotes(); renderVotes();
+  voteBtn.classList.remove('pulse'); void voteBtn.offsetWidth; voteBtn.classList.add('pulse');
+};
+undoBtn.onclick = () => {
+  const name = items[current].name;
+  if (votes[name] > 0) { votes[name]--; saveVotes(); renderVotes(); }
+};
+document.getElementById('resetVotes').onclick = () => {
+  if (confirm('Reset all votes saved in this browser?')) { votes = {}; saveVotes(); renderVotes(); }
+};
+window.addEventListener('storage', (e) => { if (e.key === VOTE_KEY) { loadVotes(); renderVotes(); } });
+loadVotes();
 
 function downloadCurrent() {
   const item = items[current];
