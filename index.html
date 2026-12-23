@@ -362,7 +362,7 @@ table.voters td small { display:block; color:var(--muted); font-size:11px; }
       </div>
       <div class="tools">
         <button class="tool vote" id="voteBtn" title="Add your name and size, then vote for this style">♥ Vote</button>
-        <button class="tool" id="dlBtn" title="Save the current view in original quality">⬇ Half (PNG)</button>
+        <button class="tool" id="dlBtn" title="Download the current view (Half or Full) as a PNG image, original quality">⬇ Download image</button>
         <button class="tool active" id="halfBtn">Half</button>
         <button class="tool" id="fullBtn">Full</button>
       </div>
@@ -385,7 +385,7 @@ table.voters td small { display:block; color:var(--muted); font-size:11px; }
   <aside class="rail">
     <div class="rail-head">
       <h1>Real Polo Variations</h1>
-      <p>Choose your favourite, add your name and size, then vote. Tap the <b class="heart">♥</b> to see who voted.</p>
+      <p>Browse the polo styles and compare Half and Full views. Tap the <b class="heart">♥</b> to see the votes.</p>
       <div class="rail-tools"><button class="linkbtn" id="viewAll" style="color:#0b66e5">♥ No votes yet · see all voters</button></div>
     </div>
     <div class="variant-scroll" id="variantScroll">
@@ -619,7 +619,6 @@ function syncViewButtons() {
   const halfActive = viewMode === 'half';
   halfBtn.classList.toggle('active', halfActive);
   fullBtn.classList.toggle('active', !halfActive);
-  dlBtn.textContent = halfActive ? '⬇ Half (PNG)' : '⬇ Full (PNG)';
 }
 
 // Half view shows the top part of the photo down to the pelvic region
@@ -732,6 +731,7 @@ stage.addEventListener('mouseleave', () => lens.classList.remove('show'));
 // Votes are saved in the repo (data/votes.json). A voter fills in name + size, the page opens
 // a pre-filled GitHub issue, and a GitHub Action validates it and commits the vote.
 const REPO = 'rameshvam/vm-polo-viewer';
+const VOTING_OPEN = false;   // false = Vote buttons hidden (counts and voter list stay visible). Set true to reopen voting.
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 const PENDING_KEY = 'vm-polo-pending-v1', NAME_KEY = 'vm-polo-name', SIZE_KEY = 'vm-polo-size';
 const store = {
@@ -867,7 +867,8 @@ function openVoters(style) {      // style = a name, or null for everyone
   const close = el('button', 'btn', 'Close'); close.onclick = closeModal; act.appendChild(close);
   const vote = el('button', 'btn primary', '♥ Vote for ' + (style === null ? items[current].name : style));
   vote.onclick = () => openVoteForm(style === null ? items[current].name : style);
-  act.appendChild(vote); sheet.appendChild(act);
+  if (VOTING_OPEN) act.appendChild(vote);
+  sheet.appendChild(act);
   openModal(); close.focus();
 }
 
@@ -922,6 +923,7 @@ function openVoteForm(style) {
 }
 
 voteBtn.onclick = () => openVoteForm(items[current].name);
+if (!VOTING_OPEN) voteBtn.style.display = 'none';
 votePill.onclick = () => openVoters(items[current].name);
 viewAll.onclick = () => openVoters(null);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchVotes(); });
