@@ -385,7 +385,7 @@ table.voters td small { display:block; color:var(--muted); font-size:11px; }
   <aside class="rail">
     <div class="rail-head">
       <h1>Real Polo Variations</h1>
-      <p>Browse the polo styles and compare Half and Full views. Tap the <b class="heart">♥</b> to see the votes.</p>
+      <p>Browse the polo styles and compare Half and Full views.</p>
       <div class="rail-tools"><button class="linkbtn" id="viewAll" style="color:#0b66e5">♥ No votes yet · see all voters</button></div>
     </div>
     <div class="variant-scroll" id="variantScroll">
@@ -731,6 +731,12 @@ stage.addEventListener('mouseleave', () => lens.classList.remove('show'));
 // Votes are saved in the repo (data/votes.json). A voter fills in name + size, the page opens
 // a pre-filled GitHub issue, and a GitHub Action validates it and commits the vote.
 const REPO = 'rameshvam/vm-polo-viewer';
+const SHOW_PANEL_VOTES = false;   // false = hide vote counts and 'see all voters' in the side panel
+if (!SHOW_PANEL_VOTES) {
+  const st = document.createElement('style');
+  st.textContent = '.variant .vc, .rail-tools { display: none !important; }';
+  document.head.appendChild(st);
+}
 const VOTING_OPEN = false;   // false = Vote buttons hidden (counts and voter list stay visible). Set true to reopen voting.
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 const PENDING_KEY = 'vm-polo-pending-v1', NAME_KEY = 'vm-polo-name', SIZE_KEY = 'vm-polo-size';
