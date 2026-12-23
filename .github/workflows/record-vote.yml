@@ -1,0 +1,49 @@
+name: Record vote
+
+on:
+  issues:
+    types: [opened]
+
+# one vote at a time so commits never collide
+concurrency:
+  group: record-vote
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  record:
+    if: startsWith(github.event.issue.title, 'VOTE:')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Parse and validate the vote
+        id: rec
+        run: node scripts/record-vote.cjs
+
+      - name: Commit votes.json
+        if: steps.rec.outputs.ok == 'true'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/votes.json
+          git commit -m "vote: recorded from issue #${ISSUE_NUMBER}"
+          git pull --rebase origin main
+          git push origin main
+
+      - name: Reply and close the issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          [ -f vote-result.txt ] || echo "Sorry, this vote could not be processed." > vote-result.txt
+          gh issue comment "$ISSUE_NUMBER" --body-file vote-result.txt
+          gh issue close "$ISSUE_NUMBER" --reason completed
